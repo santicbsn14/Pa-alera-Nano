@@ -3,7 +3,8 @@ import { createClient } from '@sanity/client'
 import { createImageUrlBuilder } from '@sanity/image-url'
 import type { Producto, Flete, PreguntaFrecuente, Promo, Categoria, CarruselDestacados } from '../types'
 import type { SanityImageSource } from '@sanity/image-url'
-import { ES_MINORISTA, config } from '../config/canal'
+import { CANAL, ES_MINORISTA, config } from '../config/canal'
+import type { Canal } from '../config/canal'
 
 export const client = createClient({
   projectId: import.meta.env.VITE_SANITY_PROJECT_ID,
@@ -121,9 +122,10 @@ export async function getBolsonPorSlug(slug: string): Promise<Producto | null> {
 }
 
 // ── Canal minorista (NanoYA) ───────────────────────────────────────
-// Mismas proyecciones que las queries mayoristas, con tres diferencias:
-//   - precio/descuento salen de los campos minoristas si existen (si no, el
-//     mayorista como ejemplo: en modo maqueta esos campos todavía no existen).
+// Mismas proyecciones que las queries mayoristas, con estas diferencias:
+//   - precio = precioMinorista; descuento = descuentoMinorista o 0 (las ofertas de
+//     NanoYA son propias: sin descuento minorista cargado, no hay oferta).
+//   - solo productos con precio al público (precioMinorista > 0): nunca uno a $0.
 //   - se excluyen los productos de config.categoriasExcluidas.
 //   - el orden es por el precio proyectado.
 // coalesce(... in $excluidas, false): un producto sin categoría NO se excluye.
@@ -131,15 +133,15 @@ export async function getBolsonPorSlug(slug: string): Promise<Producto | null> {
 async function getProductosMinorista(): Promise<Producto[]> {
   return client.fetch(
     `
-    *[_type == "producto" && !coalesce(categoria->slug.current in $excluidas, false)] {
+    *[_type == "producto" && defined(precioMinorista) && precioMinorista > 0 && !coalesce(categoria->slug.current in $excluidas, false)] {
       _id,
       idSistema,
       nombre,
       marca,
       descripcion,
       foto,
-      "precio": coalesce(precioMinorista, precio),
-      "descuento": coalesce(descuentoMinorista, descuento),
+      "precio": precioMinorista,
+      "descuento": coalesce(descuentoMinorista, 0),
       categoria->{
         _id,
         nombre,
@@ -162,15 +164,15 @@ async function getProductosMinorista(): Promise<Producto[]> {
 async function getBolsonPorSlugMinorista(slug: string): Promise<Producto | null> {
   const bolson = await client.fetch(
     `
-    *[_type == "producto" && slug.current == $slug && !coalesce(categoria->slug.current in $excluidas, false)][0]{
+    *[_type == "producto" && slug.current == $slug && defined(precioMinorista) && precioMinorista > 0 && !coalesce(categoria->slug.current in $excluidas, false)][0]{
       _id,
       idSistema,
       nombre,
       marca,
       descripcion,
       foto,
-      "precio": coalesce(precioMinorista, precio),
-      "descuento": coalesce(descuentoMinorista, descuento),
+      "precio": precioMinorista,
+      "descuento": coalesce(descuentoMinorista, 0),
       categoria->{
         _id,
         nombre,
@@ -221,9 +223,16 @@ export async function getPreguntas(): Promise<PreguntaFrecuente[]> {
   `)
 }
 
+// Promos por canal (promo.canal: 'mayorista' | 'minorista' | 'ambas'; vacío = mayorista).
+// Mapa fijo de strings: el filtro nunca se arma con valores de afuera.
+const FILTRO_PROMOS_POR_CANAL: Record<Canal, string> = {
+  mayorista: '(!defined(canal) || canal in ["mayorista", "ambas"])',
+  minorista: 'canal in ["minorista", "ambas"]',
+}
+
 export async function getPromos(): Promise<Promo[]> {
   return client.fetch(`
-    *[_type == "promo" && activa == true] | order(orden asc) {
+    *[_type == "promo" && activa == true && ${FILTRO_PROMOS_POR_CANAL[CANAL]}] | order(orden asc) {
       _id,
       alt,
       imagen,
@@ -275,23 +284,24 @@ export async function getCarruselDestacados(): Promise<CarruselDestacados | null
 }
 
 
-// Carrusel de destacados para NanoYA: mismo singleton que la mayorista (por ahora),
-// con la proyección minorista de getProductosMinorista() y sin los productos de
-// config.categoriasExcluidas (combos). Mismo post-filtro que la mayorista.
+// Novedades de NanoYA: singleton propio _id "carruselDestacadosNanoya" (mismo tipo
+// carruselDestacados), con la proyección minorista de getProductosMinorista(), sin los
+// productos de config.categoriasExcluidas (combos) ni los que no tienen precio al público.
+// Mismo post-filtro que la mayorista: doc inexistente, inactivo o sin productos → null.
 async function getCarruselDestacadosMinorista(): Promise<CarruselDestacados | null> {
   const doc = await client.fetch<{ titulo?: string; productos?: (Producto | null)[] } | null>(
     `
-    *[_id == "carruselDestacados" && activo == true][0]{
+    *[_id == "carruselDestacadosNanoya" && activo == true][0]{
       titulo,
-      "productos": productos[!coalesce(@->categoria->slug.current in $excluidas, false)]->{
+      "productos": productos[defined(@->precioMinorista) && @->precioMinorista > 0 && !coalesce(@->categoria->slug.current in $excluidas, false)]->{
         _id,
         idSistema,
         nombre,
         marca,
         descripcion,
         foto,
-        "precio": coalesce(precioMinorista, precio),
-        "descuento": coalesce(descuentoMinorista, descuento),
+        "precio": precioMinorista,
+        "descuento": coalesce(descuentoMinorista, 0),
         categoria->{
           _id,
           nombre,

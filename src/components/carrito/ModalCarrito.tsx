@@ -249,7 +249,7 @@ export default function ModalCarrito() {
     return null
   }
 
-  // NanoYA hasta el brief 06: no se llama a enviarPedido ni se hace ningún fetch.
+  // NanoYA sin VITE_PEDIDOS_REALES (SIMULAR_PEDIDO): no se llama a enviarPedido ni se hace ningún fetch.
   // Se arma un pedido de ejemplo con la forma de GET /pedido/:id para el comprobante demo.
   const simularPedido = async () => {
     const token = {}
@@ -312,6 +312,8 @@ export default function ModalCarrito() {
       turno: datos.turno,
       envio: datos.envio,
       aclaracion: datos.aclaracion,
+      // Solo NanoYA manda canal; sin canal el server guarda 'mayorista' (payload mayorista intacto)
+      ...(ES_MINORISTA ? { canal: 'minorista' } : {}),
       items: items.map((i) => ({
         nombre: i.producto.nombre,
         talle: i.producto.talle,

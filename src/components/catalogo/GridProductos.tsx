@@ -6,6 +6,7 @@ import FiltrosComp from './FiltrosCatalogo'
 import CardProducto from './CardProducto'
 import './GridProductos.css'
 import { tieneDescuento } from '../../lib/precio'
+import { ES_MINORISTA } from '../../config/canal'
 
 const ITEMS_INICIALES = 12
 const ITEMS_POR_CARGA = 12
@@ -38,7 +39,11 @@ export default function GridProductos({ soloOfertas, onVerOfertas }: Props) {
     Promise.all([getProductos(), getCategorias()])
       .then(([prods, cats]) => {
         setProductos(prods)
-        setCategorias(cats)
+        // NanoYA: sin categorías vacías en los filtros (las que no tienen ningún producto
+        // con precio al público). La mayorista queda como estaba.
+        setCategorias(
+          ES_MINORISTA ? cats.filter((c) => prods.some((p) => p.categoria?.slug === c.slug)) : cats
+        )
       })
       .catch(() => setError(true))
       .finally(() => setCargando(false))

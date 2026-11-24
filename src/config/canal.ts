@@ -2,17 +2,17 @@
 // Configuración por canal de venta. El canal sale de VITE_CANAL:
 //   - sin setear (Hostinger) o cualquier otro valor → 'mayorista' (comportamiento actual)
 //   - 'minorista' → NanoYA
-// VITE_MAQUETA === 'true' activa el modo maqueta (banner de prueba, precios de ejemplo).
+// VITE_PEDIDOS_REALES === 'true' hace que NanoYA registre los pedidos (ver SIMULAR_PEDIDO).
+// En la mayorista no tiene ningún efecto.
 
 export type Canal = 'mayorista' | 'minorista'
 
 export const CANAL: Canal = import.meta.env.VITE_CANAL === 'minorista' ? 'minorista' : 'mayorista'
 export const ES_MINORISTA = CANAL === 'minorista'
-export const MODO_MAQUETA = import.meta.env.VITE_MAQUETA === 'true'
-// Hasta el brief 06 (server con canal), NanoYA no registra pedidos: se simulan.
-// NO depende de MODO_MAQUETA a propósito, para que ninguna configuración de NanoYA
-// escriba en producción antes de tiempo.
-export const SIMULAR_PEDIDO = ES_MINORISTA
+// NanoYA simula los pedidos salvo que VITE_PEDIDOS_REALES sea 'true' (compu de Santiago
+// contra staging, y Vercel en el lanzamiento). Así el link de prueba no genera pedidos
+// reales antes de que el panel distinga canales.
+export const SIMULAR_PEDIDO = ES_MINORISTA && import.meta.env.VITE_PEDIDOS_REALES !== 'true'
 
 export interface ConfigCanal {
   marca: { nombre: string; sub: string }
@@ -71,13 +71,16 @@ export const CONFIG_POR_CANAL: Record<Canal, ConfigCanal> = {
     minimoCompra: 0,
     ventaPorCaja: false,
     categoriasExcluidas: ['combos'],
-    storageKeyCarrito: 'nanoya_carrito_v1',
+    // v2 (brief 06): descarta los carritos de la maqueta, que tenían snapshoteados los
+    // precios de ejemplo (mayoristas) en vez de precioMinorista.
+    storageKeyCarrito: 'nanoya_carrito_v2',
     textoFooter: 'Pañales, artículos de bebé, limpieza y perfumería con envío a domicilio por Uber.',
     whatsappVisible: '+54 9 3400 58-8073',
     horarios: 'Lun a Sab · 9:00 — 12:30 y 17:00 — 20:30',
     zonasEnvio: ['San Nicolás', 'Villa Constitución', 'Empalme Villa Constitución'],
-    // El subdominio de NanoYA todavía no está definido
-    webUrl: '',
+    // Origen actual: el link del comprobante anda igual en el preview de Vercel, en
+    // localhost y en nanoya.panaleranano.com, sin tocar nada en el lanzamiento.
+    webUrl: window.location.origin,
     marcaComprobante: { titulo: 'NanoYA — Pañalera Nano', sitio: 'Envíos por Uber' },
     textos: {
       linkCatalogo: 'Productos',

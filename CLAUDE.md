@@ -104,8 +104,12 @@ esto siempre, en cualquier tarea:
   `Producto` completo). Si se suma un campo a `getProductos()`, hay
   que sumarlo también ahí.
 - ⚠️ El carrusel de destacados se usa en los dos canales. En minorista
-  los datos salen de `getCarruselDestacadosMinorista()` (proyección
-  minorista, sin combos). Si se suma un campo a la proyección de
+  los datos salen de `getCarruselDestacadosMinorista()`, que lee su
+  propio singleton `_id == "carruselDestacadosNanoya"` (Novedades de
+  NanoYA, mismo tipo `carruselDestacados`) con la proyección minorista
+  real (`precio` = `precioMinorista`, `descuento` =
+  `coalesce(descuentoMinorista, 0)`), sin combos y solo productos con
+  `precioMinorista > 0`. Si se suma un campo a la proyección de
   productos, sumarlo en las cuatro funciones: `getProductos`,
   `getProductosMinorista`, `getCarruselDestacados` y
   `getCarruselDestacadosMinorista`.

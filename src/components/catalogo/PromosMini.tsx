@@ -5,14 +5,10 @@
 //   foco adentro, interacción sobre el track (retoma 6 s después), pestaña oculta.
 //   Sin autoplay con prefers-reduced-motion. Con 1 solo banner: sin puntitos ni autoplay.
 // - Sin listeners globales en window: el catálogo tiene mucho scroll y toques.
-// Origen de las imágenes:
-//   1. MODO_MAQUETA → banners estáticos de src/assets/nanoya/banners/ (orden por nombre).
-//   2. Si no hay estáticos (o no es maqueta) → getPromos() de Sanity.
-// En el brief 06 los banners pasan a salir de Sanity (`promo.canal` minorista/ambas) y se
-// borra la carpeta estática.
+// Origen de las imágenes: getPromos() de Sanity, que en minorista trae solo las promos con
+// canal 'minorista' o 'ambas'. Sin promos de NanoYA no renderiza nada.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPromos, urlFor } from '../../lib/sanity'
-import { MODO_MAQUETA } from '../../config/canal'
 import './PromosMini.css'
 
 const AUTOPLAY_MS = 5000
@@ -24,23 +20,9 @@ interface Banner {
   alt: string
 }
 
-// Banners estáticos de la maqueta (eager: quedan como URLs en el bundle).
-const ARCHIVOS_ESTATICOS = import.meta.glob('../../assets/nanoya/banners/*.{png,jpg,jpeg,webp}', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>
-
-const BANNERS_ESTATICOS: Banner[] = MODO_MAQUETA
-  ? Object.keys(ARCHIVOS_ESTATICOS)
-      .sort()
-      .map((ruta) => ({ key: ruta, src: ARCHIVOS_ESTATICOS[ruta], alt: 'NanoYA' }))
-  : []
-
 export default function PromosMini() {
   // null = cargando (se muestra el placeholder del mismo tamaño)
-  const [banners, setBanners] = useState<Banner[] | null>(
-    BANNERS_ESTATICOS.length > 0 ? BANNERS_ESTATICOS : null
-  )
+  const [banners, setBanners] = useState<Banner[] | null>(null)
   const [activo, setActivo] = useState(0)
 
   const trackRef = useRef<HTMLDivElement>(null)
@@ -56,9 +38,8 @@ export default function PromosMini() {
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 
-  // ── Carga desde Sanity si no hay banners estáticos ────────────────
+  // ── Carga desde Sanity ────────────────────────────────────────────
   useEffect(() => {
-    if (BANNERS_ESTATICOS.length > 0) return
     let cancelado = false
     getPromos()
       .then((promos) => {

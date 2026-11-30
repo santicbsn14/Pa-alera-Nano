@@ -682,3 +682,63 @@
   color: #fff;
   font-weight: 600;
 }
+
+/* ── Selector de web (Todas · Mayorista · NanoYA) ─────────────── */
+.admin__segmento {
+  display: flex;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.admin__segmento-opt {
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid #e2e8f0;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #444;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  width: auto;
+  white-space: nowrap;
+}
+
+.admin__segmento-opt:last-child { border-right: none; }
+.admin__segmento-opt:hover:not(:disabled) { background: #f0fbfe; }
+.admin__segmento-opt:disabled { cursor: default; opacity: 0.7; }
+
+.admin__segmento-opt--active,
+.admin__segmento-opt--active:hover:not(:disabled) {
+  background: #4DC8E8;
+  color: #fff;
+}
+
+/* ── Badge de web en la tabla de pedidos ──────────────────────── */
+.admin__web-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin__web-badge--mayorista {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.admin__web-badge--minorista {
+  background: #e6f8fd;
+  color: #1a9fc4;
+}
+
+@media (max-width: 768px) {
+  .admin__segmento-opt {
+    flex: 1;
+  }
+}

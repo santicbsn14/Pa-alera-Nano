@@ -9,7 +9,22 @@ const ENVIOS: Record<string, string> = {
   elsalvador: 'Comisiones El Salvador',
   davidromano: 'David Romano Comisión',
   personal: 'Lo retiro personalmente',
+  uber: 'Uber',
 }
+
+// Web de origen del pedido. Los pedidos viejos (sin `canal`) son de la mayorista.
+type CanalPedido = 'mayorista' | 'minorista'
+type FiltroCanal = 'todos' | CanalPedido
+
+const OPCIONES_CANAL: { valor: FiltroCanal; label: string }[] = [
+  { valor: 'todos', label: 'Todas' },
+  { valor: 'mayorista', label: 'Mayorista' },
+  { valor: 'minorista', label: 'NanoYA' },
+]
+
+const canalDe = (p: { canal?: CanalPedido }): CanalPedido => p.canal ?? 'mayorista'
+const nombreWeb = (p: { canal?: CanalPedido }) => canalDe(p) === 'minorista' ? 'NanoYA' : 'Mayorista'
+const paramCanal = (canal: FiltroCanal) => canal === 'todos' ? '' : `&canal=${canal}`
 
 interface ItemPedido {
   nombre: string
@@ -36,6 +51,7 @@ interface Pedido {
   aclaracion?: string
   items: ItemPedido[]
   total: number
+  canal?: CanalPedido
 }
 
 interface ProductoStock {
@@ -72,6 +88,7 @@ export default function Admin() {
   const [cargando, setCargando] = useState(false)
   const [buscado, setBuscado] = useState(false)
   const [pedidoDetalle, setPedidoDetalle] = useState<Pedido | null>(null)
+  const [canalPedidos, setCanalPedidos] = useState<FiltroCanal>('todos')
 
   // ── Stock ──
   const [busquedaStock, setBusquedaStock] = useState('')
@@ -92,6 +109,7 @@ export default function Admin() {
   const [buscadoRanking, setBuscadoRanking] = useState(false)
   const [ordenRanking, setOrdenRanking] = useState<'unidades' | 'total'>('unidades')
   const [desglosarTalle, setDesglosarTalle] = useState(false)
+  const [canalRanking, setCanalRanking] = useState<FiltroCanal>('todos')
 
   // ── Ranking procesado según toggles ──
   const rankingProcesado = useMemo(() => {
@@ -145,12 +163,15 @@ export default function Admin() {
     }
   }
 
-  const consultar = async () => {
+  const consultar = async (c?: FiltroCanal) => {
+    const canal = c ?? canalPedidos
     setCargando(true)
     setBuscado(false)
     setPedidoDetalle(null)
     try {
-      const res = await fetch(`${SERVER_URL}/pedidos?desde=${desde}&hasta=${hasta}`)
+      const res = await fetch(`${SERVER_URL}/pedidos?desde=${desde}&hasta=${hasta}${paramCanal(canal)}`)
+      // Un 400 (p. ej. server viejo que no conoce `canal`) cae al estado vacío de siempre
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       setPedidos(data.pedidos ?? [])
     } catch {
@@ -204,13 +225,15 @@ export default function Admin() {
     }
   }
 
-  const consultarRanking = async (d?: string, h?: string) => {
+  const consultarRanking = async (d?: string, h?: string, c?: FiltroCanal) => {
     const desde = d ?? desdeRanking
     const hasta = h ?? hastaRanking
+    const canal = c ?? canalRanking
     setCargandoRanking(true)
     setBuscadoRanking(false)
     try {
-      const res = await fetch(`${SERVER_URL}/productos/mas-vendidos?desde=${desde}&hasta=${hasta}`)
+      const res = await fetch(`${SERVER_URL}/productos/mas-vendidos?desde=${desde}&hasta=${hasta}${paramCanal(canal)}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       setRanking(data.ranking ?? [])
       setTotalPedidosRanking(data.totalPedidos ?? 0)
@@ -237,6 +260,38 @@ export default function Admin() {
     setHastaRanking(h)
     consultarRanking(d, h)
   }
+
+  const cambiarCanalPedidos = (c: FiltroCanal) => {
+    if (c === canalPedidos) return
+    setCanalPedidos(c)
+    if (buscado) consultar(c)
+  }
+
+  const cambiarCanalRanking = (c: FiltroCanal) => {
+    if (c === canalRanking) return
+    setCanalRanking(c)
+    if (buscadoRanking) consultarRanking(undefined, undefined, c)
+  }
+
+  const selectorCanal = (valor: FiltroCanal, onCambiar: (c: FiltroCanal) => void, deshabilitado: boolean) => (
+    <div className="admin__filtro-field">
+      <label>Web</label>
+      <div className="admin__segmento" role="group" aria-label="Web de origen">
+        {OPCIONES_CANAL.map((o) => (
+          <button
+            key={o.valor}
+            type="button"
+            className={`admin__segmento-opt ${valor === o.valor ? 'admin__segmento-opt--active' : ''}`}
+            aria-pressed={valor === o.valor}
+            onClick={() => onCambiar(o.valor)}
+            disabled={deshabilitado}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 
   const imprimirPedido = () => {
     if (!pedidoDetalle) return
@@ -316,6 +371,7 @@ export default function Admin() {
           <div class="meta">
             <div>${fecha}</div>
             <div>Pedido #${pedidoDetalle.numeroPedido}</div>
+            <div>Web: ${nombreWeb(pedidoDetalle)}</div>
           </div>
         </div>
         <hr>
@@ -463,7 +519,8 @@ export default function Admin() {
                   <label>Hasta</label>
                   <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="admin__input" />
                 </div>
-                <button className="admin__btn-consultar" onClick={consultar} disabled={cargando}>
+                {selectorCanal(canalPedidos, cambiarCanalPedidos, cargando)}
+                <button className="admin__btn-consultar" onClick={() => consultar()} disabled={cargando}>
                   {cargando ? 'Buscando...' : 'Consultar'}
                 </button>
               </div>
@@ -494,6 +551,7 @@ export default function Admin() {
                       <thead>
                         <tr>
                           <th>#</th>
+                          <th>Web</th>
                           <th>Fecha</th>
                           <th>Cliente</th>
                           <th>Ciudad</th>
@@ -506,6 +564,9 @@ export default function Admin() {
                         {pedidos.map((p) => (
                           <tr key={p._id} onClick={() => setPedidoDetalle(p)} className="admin__tabla-row">
                             <td className="admin__num-pedido">#{p.numeroPedido}</td>
+                            <td>
+                              <span className={`admin__web-badge admin__web-badge--${canalDe(p)}`}>{nombreWeb(p)}</span>
+                            </td>
                             <td>{formatFecha(p.fecha)}</td>
                             <td className="admin__cliente">{p.nombre}</td>
                             <td>{p.ciudad}</td>
@@ -643,6 +704,7 @@ export default function Admin() {
                     className="admin__input"
                   />
                 </div>
+                {selectorCanal(canalRanking, cambiarCanalRanking, cargandoRanking)}
                 <button
                   className="admin__btn-consultar"
                   onClick={() => consultarRanking()}
@@ -785,6 +847,7 @@ export default function Admin() {
                     <div><strong>Fecha retiro</strong><span>{pedidoDetalle.fecha_retiro}</span></div>
                   )}
                   <div><strong>Envío</strong><span>{ENVIOS[pedidoDetalle.envio] ?? pedidoDetalle.envio}</span></div>
+                  <div><strong>Web</strong><span>{nombreWeb(pedidoDetalle)}</span></div>
                   {pedidoDetalle.aclaracion && (
                     <div><strong>Aclaración</strong><span>{pedidoDetalle.aclaracion}</span></div>
                   )}

@@ -1,7 +1,7 @@
 // src/components/home/ListaPrecios.tsx
 import './Listaprecios.css'
 
-const LINK_PRECIOS = 'https://docs.google.com/spreadsheets/d/1m2a2ziUqNsiMKjYGIbiziqVyq7RhAX4x/edit?usp=sharing'
+const LINK_PRECIOS = 'https://docs.google.com/spreadsheets/d/1MYyrQE7ZBY12jtxfgIJrMV2R5AV48pAo/edit?usp=sharing&ouid=110122539560693976423&rtpof=true&sd=true'
 export default function ListaPrecios() {
   return (
     <section className="precios-simple section" id="precios">

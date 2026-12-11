@@ -33,6 +33,8 @@ const ENVIOS: Record<string, string> = {
   viacargo: 'Via Cargo',
   elsalvador: 'Comisiones El Salvador',
   davidromano: 'David Romano Comisión',
+  uberenvios: 'Uber Envíos',
+  transportejrp: 'Transporte JRP Pablo',
   personal: 'Lo retiro personalmente',
 }
 

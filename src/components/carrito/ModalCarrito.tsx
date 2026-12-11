@@ -60,7 +60,7 @@ interface DatosEnvio {
   direccion: string
   fecha: string
   turno: 'mañana' | 'tarde' | ''
-  envio: 'viacargo' | 'elsalvador' | 'davidromano' | 'personal' | ''
+  envio: 'viacargo' | 'elsalvador' | 'davidromano' | 'uberenvios' | 'transportejrp' | 'personal' | ''
   aclaracion: string
 }
 
@@ -79,6 +79,8 @@ const ENVIOS: { value: DatosEnvio['envio']; label: string }[] = [
   { value: 'viacargo', label: 'Via Cargo' },
   { value: 'elsalvador', label: 'Comisiones El Salvador' },
   { value: 'davidromano', label: 'David Romano Comisión' },
+  { value: 'uberenvios', label: 'Uber Envíos' },
+  { value: 'transportejrp', label: 'Transporte JRP Pablo' },
   { value: 'personal', label: 'Lo retiro personalmente' },
 ]
 
